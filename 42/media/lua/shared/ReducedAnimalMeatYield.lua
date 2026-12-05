@@ -1,104 +1,96 @@
--- Reduces meat yield from butchering animal corpses in B42 (50% multiplier, minimum 1)
+-- Reduces meat yield from butchering animal corpses in B42 (50% multiplier)
 local MEAT_MULTIPLIER = 0.5
 local singleParts = {}
 local scaleSingleCut = false
-local isWrapped = false
 
-local warned = false
 local function isEdiblePart(itemType)
     if not itemType then return false end
     local scriptItem = ScriptManager.instance:getItem(itemType)
     if not scriptItem then return false end
     local ok, res = pcall(function() return scriptItem:isItemType(ItemType.FOOD) end)
-    if not ok then
-        if not warned then
-            warned = true
-            print("[ReducedAnimalMeatYield] isItemType failed: " .. tostring(res))
-        end
-        return false
-    end
-    return res == true
+    return ok and res == true
 end
 
-local function scaleValue(val)
+local function scaleCount(val)
     return math.max(1, math.floor(val * MEAT_MULTIPLIER + 0.5))
 end
 
-local function wrapButcheringUtil()
-    if isWrapped then return end
+local function wrapButcheringUtil(tag)
     if not ButcheringUtil or not ButcheringUtil.addAnimalPart or not ButcheringUtil.modifyMeat then
-        print("[ReducedAnimalMeatYield] WARNING: ButcheringUtil functions not found; single-item meatRatio scaling inactive.")
+        print("[ReducedAnimalMeatYield] (" .. tag .. ") ButcheringUtil not ready")
         return
     end
+    if ButcheringUtil.__ramyWrapped then return end
+    ButcheringUtil.__ramyWrapped = true
 
-    for k, v in pairs(ButcheringUtil) do
-        print("[RAMY] ButcheringUtil." .. tostring(k) .. " = " .. type(v))
-    end
-
-    local origAddAnimalPart = ButcheringUtil.addAnimalPart
+    local origAdd = ButcheringUtil.addAnimalPart
     function ButcheringUtil.addAnimalPart(part, player, carcass, fromGround)
         local prev = scaleSingleCut
         scaleSingleCut = (part ~= nil and singleParts[part] == true)
-        print("[RAMY] addAnimalPart item=" .. tostring(part and part.item)
+        print("[RAMY] addAnimalPart " .. tostring(part and part.item)
+            .. " min=" .. tostring(part and part.minNb)
+            .. " max=" .. tostring(part and part.maxNb)
             .. " nb=" .. tostring(part and part.nb)
-            .. " minNb=" .. tostring(part and part.minNb)
-            .. " maxNb=" .. tostring(part and part.maxNb)
             .. " single=" .. tostring(scaleSingleCut))
-        local ok, res = pcall(origAddAnimalPart, part, player, carcass, fromGround)
+        local ok, res = pcall(origAdd, part, player, carcass, fromGround)
         scaleSingleCut = prev
         if not ok then error(res, 0) end
         return res
     end
 
-    local origModifyMeat = ButcheringUtil.modifyMeat
+    local origGive = ButcheringUtil.giveMeatModified
+    if origGive then
+        function ButcheringUtil.giveMeatModified(meatDef, nb, ...)
+            print("[RAMY] giveMeatModified nb=" .. tostring(nb))
+            return origGive(meatDef, nb, ...)
+        end
+    end
+
+    local origModify = ButcheringUtil.modifyMeat
     function ButcheringUtil.modifyMeat(item, size, meatRatio, hungerBoost, rotten, deathAge)
-        print("[RAMY] modifyMeat meatRatio=" .. tostring(meatRatio) .. " scaled=" .. tostring(scaleSingleCut))
-        if scaleSingleCut and meatRatio then
+        if scaleSingleCut and type(meatRatio) == "number" then
             meatRatio = meatRatio * MEAT_MULTIPLIER
         end
-        return origModifyMeat(item, size, meatRatio, hungerBoost, rotten, deathAge)
+        return origModify(item, size, meatRatio, hungerBoost, rotten, deathAge)
     end
 
-    isWrapped = true
-    print("[ReducedAnimalMeatYield] Wrapped ButcheringUtil for single-item meatRatio scaling.")
+    print("[ReducedAnimalMeatYield] Wrapped ButcheringUtil (" .. tag .. ")")
 end
 
-local function scaleMeatYield()
+local function scaleMeatYield(tag)
     if not AnimalPartsDefinitions or not AnimalPartsDefinitions.animals then
-        print("[ReducedAnimalMeatYield] WARNING: AnimalPartsDefinitions.animals not found.")
+        print("[ReducedAnimalMeatYield] (" .. tag .. ") definitions not found")
         return
     end
-
-    local visited = {}
-    local scaledCount = 0
-
+    local scaled, skipped = 0, 0
     for _, animalData in pairs(AnimalPartsDefinitions.animals) do
         if animalData.parts then
             for _, part in pairs(animalData.parts) do
-                if type(part) == "table" and not visited[part] then
-                    visited[part] = true
+                if type(part) == "table" and not part.__ramyScaled then
+                    part.__ramyScaled = true
                     if isEdiblePart(part.item) then
-                        if part.nb == 1 or (part.nb == nil and part.minNb == 1 and part.maxNb == 1) then
-                            singleParts[part] = true
-                        end
-                        if part.minNb and part.minNb > 0 then
-                            part.minNb = scaleValue(part.minNb)
-                        end
-                        if part.maxNb and part.maxNb > 0 then
-                            part.maxNb = math.max(1, part.minNb or 1, scaleValue(part.maxNb))
-                        end
-                        if part.nb and part.nb > 1 then
-                            part.nb = scaleValue(part.nb)
-                        end
-                        scaledCount = scaledCount + 1
+                        if part.nb == 1 then singleParts[part] = true end
+                        if part.minNb and part.minNb > 0 then part.minNb = part.minNb * MEAT_MULTIPLIER end
+                        if part.maxNb and part.maxNb > 0 then part.maxNb = part.maxNb * MEAT_MULTIPLIER end
+                        if part.nb and part.nb > 1 then part.nb = scaleCount(part.nb) end
+                        scaled = scaled + 1
+                    else
+                        skipped = skipped + 1
                     end
                 end
             end
         end
     end
-
-    print("[ReducedAnimalMeatYield] Scaled " .. tostring(scaledCount) .. " edible animal part entries.")
-    wrapButcheringUtil()
+    print("[ReducedAnimalMeatYield] (" .. tag .. ") scaled " .. scaled .. " new entries, skipped " .. skipped)
 end
 
-Events.OnGameBoot.Add(scaleMeatYield)
+local function apply(tag)
+    return function()
+        scaleMeatYield(tag)
+        wrapButcheringUtil(tag)
+    end
+end
+
+Events.OnGameBoot.Add(apply("OnGameBoot"))
+Events.OnGameStart.Add(apply("OnGameStart"))
+if Events.OnServerStarted then Events.OnServerStarted.Add(apply("OnServerStarted")) end
