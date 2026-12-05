@@ -31,10 +31,19 @@ local function wrapButcheringUtil()
         return
     end
 
+    for k, v in pairs(ButcheringUtil) do
+        print("[RAMY] ButcheringUtil." .. tostring(k) .. " = " .. type(v))
+    end
+
     local origAddAnimalPart = ButcheringUtil.addAnimalPart
     function ButcheringUtil.addAnimalPart(part, player, carcass, fromGround)
         local prev = scaleSingleCut
         scaleSingleCut = (part ~= nil and singleParts[part] == true)
+        print("[RAMY] addAnimalPart item=" .. tostring(part and part.item)
+            .. " nb=" .. tostring(part and part.nb)
+            .. " minNb=" .. tostring(part and part.minNb)
+            .. " maxNb=" .. tostring(part and part.maxNb)
+            .. " single=" .. tostring(scaleSingleCut))
         local ok, res = pcall(origAddAnimalPart, part, player, carcass, fromGround)
         scaleSingleCut = prev
         if not ok then error(res, 0) end
@@ -43,6 +52,7 @@ local function wrapButcheringUtil()
 
     local origModifyMeat = ButcheringUtil.modifyMeat
     function ButcheringUtil.modifyMeat(item, size, meatRatio, hungerBoost, rotten, deathAge)
+        print("[RAMY] modifyMeat meatRatio=" .. tostring(meatRatio) .. " scaled=" .. tostring(scaleSingleCut))
         if scaleSingleCut and meatRatio then
             meatRatio = meatRatio * MEAT_MULTIPLIER
         end
