@@ -28,23 +28,10 @@ local function wrapButcheringUtil(tag)
     function ButcheringUtil.addAnimalPart(part, player, carcass, fromGround)
         local prev = scaleSingleCut
         scaleSingleCut = (part ~= nil and singleParts[part] == true)
-        print("[RAMY] addAnimalPart " .. tostring(part and part.item)
-            .. " min=" .. tostring(part and part.minNb)
-            .. " max=" .. tostring(part and part.maxNb)
-            .. " nb=" .. tostring(part and part.nb)
-            .. " single=" .. tostring(scaleSingleCut))
         local ok, res = pcall(origAdd, part, player, carcass, fromGround)
         scaleSingleCut = prev
         if not ok then error(res, 0) end
         return res
-    end
-
-    local origGive = ButcheringUtil.giveMeatModified
-    if origGive then
-        function ButcheringUtil.giveMeatModified(meatDef, nb, ...)
-            print("[RAMY] giveMeatModified nb=" .. tostring(nb))
-            return origGive(meatDef, nb, ...)
-        end
     end
 
     local origModify = ButcheringUtil.modifyMeat
