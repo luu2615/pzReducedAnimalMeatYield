@@ -4,14 +4,20 @@ local singleParts = {}
 local scaleSingleCut = false
 local isWrapped = false
 
+local warned = false
 local function isEdiblePart(itemType)
     if not itemType then return false end
     local scriptItem = ScriptManager.instance:getItem(itemType)
     if not scriptItem then return false end
-    if ItemType and ItemType.FOOD and scriptItem.isItemType then
-        return scriptItem:isItemType(ItemType.FOOD)
+    local ok, res = pcall(function() return scriptItem:isItemType(ItemType.FOOD) end)
+    if not ok then
+        if not warned then
+            warned = true
+            print("[ReducedAnimalMeatYield] isItemType failed: " .. tostring(res))
+        end
+        return false
     end
-    return false
+    return res == true
 end
 
 local function scaleValue(val)
