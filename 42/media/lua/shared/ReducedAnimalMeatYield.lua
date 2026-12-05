@@ -1,5 +1,6 @@
--- Reduces meat yield from butchering animal corpses in B42 (50% multiplier)
-local MEAT_MULTIPLIER = 0.5
+-- Reduces meat yield from butchering animal corpses in B42
+local SMALL_MULTIPLIER = 0.5
+local LARGE_MULTIPLIER = 0.75
 local singleParts = {}
 local scaleSingleCut = false
 
@@ -11,8 +12,8 @@ local function isEdiblePart(itemType)
     return ok and res == true
 end
 
-local function scaleCount(val)
-    return math.max(1, math.floor(val * MEAT_MULTIPLIER + 0.5))
+local function scaleCount(val, mult)
+    return math.max(1, math.floor(val * mult + 0.5))
 end
 
 local function wrapButcheringUtil(tag)
@@ -49,7 +50,7 @@ local function wrapButcheringUtil(tag)
     local origModify = ButcheringUtil.modifyMeat
     function ButcheringUtil.modifyMeat(item, size, meatRatio, hungerBoost, rotten, deathAge)
         if scaleSingleCut and type(meatRatio) == "number" then
-            meatRatio = meatRatio * MEAT_MULTIPLIER
+            meatRatio = meatRatio * SMALL_MULTIPLIER
         end
         return origModify(item, size, meatRatio, hungerBoost, rotten, deathAge)
     end
@@ -69,10 +70,11 @@ local function scaleMeatYield(tag)
                 if type(part) == "table" and not part.__ramyScaled then
                     part.__ramyScaled = true
                     if isEdiblePart(part.item) then
+                        local mult = (part.maxNb and part.maxNb >= 10) and LARGE_MULTIPLIER or SMALL_MULTIPLIER
                         if part.nb == 1 then singleParts[part] = true end
-                        if part.minNb and part.minNb > 0 then part.minNb = part.minNb * MEAT_MULTIPLIER end
-                        if part.maxNb and part.maxNb > 0 then part.maxNb = part.maxNb * MEAT_MULTIPLIER end
-                        if part.nb and part.nb > 1 then part.nb = scaleCount(part.nb) end
+                        if part.minNb and part.minNb > 0 then part.minNb = part.minNb * mult end
+                        if part.maxNb and part.maxNb > 0 then part.maxNb = part.maxNb * mult end
+                        if part.nb and part.nb > 1 then part.nb = scaleCount(part.nb, mult) end
                         scaled = scaled + 1
                     else
                         skipped = skipped + 1
