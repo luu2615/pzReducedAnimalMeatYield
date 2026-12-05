@@ -1,0 +1,9 @@
+name=Reduced Animal Meat Yield
+id=ReducedAnimalMeatYield
+versionMin=42.0
+modversion=1.0.0
+authors=Antigravity
+poster=poster.png
+icon=icon.png
+tags=Balance,Animals
+description=Reduces the meat yield obtained from butchering animal corpses by 50%.
